@@ -234,22 +234,35 @@ class GoogleController extends Controller
             $emailLower = strtolower(trim($user->email));
             $domain = '@mhs.politala.ac.id';
 
-            // Cek jika email berakhiran domain kampus (case-insensitive)
+            // 1. Cek dari Email
             if (str_ends_with($emailLower, $domain)) {
-                // Ambil bagian depan sebelum @
                 $parts = explode('@', $emailLower);
                 $nimCandidate = $parts[0];
-
-                // Jika numeric, anggap itu NIM
                 if (is_numeric($nimCandidate)) {
                     $nim = $nimCandidate;
-
-                    // Ambil 2 digit pertama sebagai tahun (contoh 24xxxx -> 2024)
-                    if (strlen($nim) >= 2) {
-                        $prefix = substr($nim, 0, 2);
-                        $angkatan = '20' . $prefix;
-                    }
                 }
+            }
+
+            // 2. Jika gagal dari email, Cek dari Nama (regex cari angka 8-15 digit)
+            // Contoh: "2401301125 HAIRI GUNAWAN"
+            if ($nim === '-') {
+                if (preg_match('/\b(\d{8,15})\b/', $user->name, $matches)) {
+                    $nim = $matches[1];
+                }
+            }
+
+            // 3. Update Angkatan based on found NIM
+            if ($nim !== '-' && strlen($nim) >= 2) {
+                $prefix = substr($nim, 0, 2);
+                // Validasi simple: tahun masuk akal (misal 15-99 -> 2015-2099)
+                if (is_numeric($prefix) && (int)$prefix > 10) {
+                    $angkatan = '20' . $prefix;
+                }
+            }
+
+            // 4. FALLBACK FINAL: Jika masih '-', generate random unik agar tidak error SQL (Unique Constraint)
+            if ($nim === '-') {
+                $nim = 'TMP-' . time() . '-' . rand(100, 999);
             }
 
             $data = [
