@@ -54,9 +54,12 @@ class MahasiswaController extends Controller
 
     public function storeDokumentasi(Request $request, Penelitian $penelitian)
     {
+        // Increase memory limit for file processing
+        ini_set('memory_limit', '512M');
+
         $data = $request->validate([
             'jenis'      => 'required|in:foto,video',
-            'file'       => 'nullable|file|mimes:jpg,jpeg,png,mp4|max:20480',
+            'file'       => 'nullable|file|mimes:jpg,jpeg,png,mp4|max:51200', // Increased to 50MB
             'drive_link' => 'nullable|url|max:255',
         ]);
 
@@ -91,7 +94,11 @@ class MahasiswaController extends Controller
                 // Upload to Google Drive folder
                 $uploadResult = $this->uploadToGoogleDrive($request->file('file'), $folderLink);
                 $path = $uploadResult['path'];
-                $driveLink = $uploadResult['link'];
+                
+                // Prefer the uploaded file link
+                if (!empty($uploadResult['link'])) {
+                    $driveLink = $uploadResult['link'];
+                }
             } catch (\Exception $e) {
                 return back()->withErrors([
                     'file' => 'Gagal mengupload ke Google Drive. Error: ' . $e->getMessage()
@@ -99,16 +106,22 @@ class MahasiswaController extends Controller
             }
         }
 
-        Dokumentasi::create([
-            'penelitian_id' => $penelitian->id,
-            'mahasiswa_id'  => $mahasiswa->id,
-            'jenis'         => $data['jenis'],
-            'file_path'     => $path,
-            'drive_link'    => $driveLink,
-        ]);
+        try {
+            Dokumentasi::create([
+                'penelitian_id' => $penelitian->id,
+                'mahasiswa_id'  => $mahasiswa->id,
+                'jenis'         => $data['jenis'],
+                'file_path'     => $path,
+                'drive_link'    => $driveLink,
+            ]);
+        } catch (\Exception $e) {
+            return back()->withErrors([
+                'file' => 'Gagal menyimpan data ke database. Error: ' . $e->getMessage()
+            ])->withInput();
+        }
 
         return redirect()->route('mahasiswa.dashboard')
-            ->with('success', '✅ Dokumentasi berhasil diupload ke Google Drive!');
+            ->with('success', '✅ Dokumentasi berhasil diupload!');
     }
 
     // =============================
@@ -121,9 +134,12 @@ class MahasiswaController extends Controller
 
     public function storeDokumentasiPengabdian(Request $request, Pengabdian $pengabdian)
     {
+        // Increase memory limit for file processing
+        ini_set('memory_limit', '512M');
+
         $data = $request->validate([
             'jenis'      => 'required|in:foto,video',
-            'file'       => 'nullable|file|mimes:jpg,jpeg,png,mp4|max:20480',
+            'file'       => 'nullable|file|mimes:jpg,jpeg,png,mp4|max:51200', // Increased to 50MB
             'drive_link' => 'nullable|url|max:255',
         ]);
 
@@ -158,7 +174,10 @@ class MahasiswaController extends Controller
                 // Upload to Google Drive folder
                 $uploadResult = $this->uploadToGoogleDrive($request->file('file'), $folderLink);
                 $path = $uploadResult['path'];
-                $driveLink = $uploadResult['link'];
+                
+                if (!empty($uploadResult['link'])) {
+                    $driveLink = $uploadResult['link'];
+                }
             } catch (\Exception $e) {
                 return back()->withErrors([
                     'file' => 'Gagal mengupload ke Google Drive. Error: ' . $e->getMessage()
@@ -166,16 +185,22 @@ class MahasiswaController extends Controller
             }
         }
 
-        Dokumentasi::create([
-            'pengabdian_id' => $pengabdian->id,
-            'mahasiswa_id'  => $mahasiswa->id,
-            'jenis'         => $data['jenis'],
-            'file_path'     => $path,
-            'drive_link'    => $driveLink,
-        ]);
+        try {
+            Dokumentasi::create([
+                'pengabdian_id' => $pengabdian->id,
+                'mahasiswa_id'  => $mahasiswa->id,
+                'jenis'         => $data['jenis'],
+                'file_path'     => $path,
+                'drive_link'    => $driveLink,
+            ]);
+        } catch (\Exception $e) {
+            return back()->withErrors([
+                'file' => 'Gagal menyimpan data ke database. Error: ' . $e->getMessage()
+            ])->withInput();
+        }
 
         return redirect()->route('mahasiswa.dashboard')
-            ->with('success', '✅ Dokumentasi Pengabdian berhasil diupload ke Google Drive!');
+            ->with('success', '✅ Dokumentasi Pengabdian berhasil diupload!');
     }
 
     // =============================
