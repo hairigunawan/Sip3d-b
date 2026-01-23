@@ -24,7 +24,6 @@ class GoogleController extends Controller
         }
 
         return Socialite::driver('google')
-            ->with(['prompt' => 'select_account'])
             ->redirect();
     }
 
@@ -34,7 +33,7 @@ class GoogleController extends Controller
     public function callback(Request $request)
     {
         try {
-            $googleUser = Socialite::driver('google')->user();
+            $googleUser = Socialite::driver('google')->stateless()->user();
         } catch (\Exception $e) {
             return redirect()->route('login.pilih')
                 ->withErrors(['google' => 'Gagal login dengan Google.']);
@@ -52,21 +51,19 @@ class GoogleController extends Controller
          * =========================================
          */
         if ($user) {
+            // Update Google ID & Avatar jika belum ada atau berubah
+            $user->update([
+                'google_id' => $googleUser->getId(),
+                'avatar'    => $googleUser->getAvatar(),
+            ]);
 
-            // Jika ada intent dan tidak sama dengan role user → konfirmasi
+            // Jika ada intent dan tidak sama dengan role user
             if ($intent && $user->role !== $intent) {
-
-                $request->session()->put('google_temp_user', [
-                    'email' => $user->email,
-                ]);
-
-                $request->session()->put('current_role', $user->role);
-                $request->session()->put('intent_role', $intent);
-
-                return redirect()->route('login.google.confirm_role');
+                // Jangan blokir, tapi arahkan ke role yang benar dengan pesan peringatan
+                session()->flash('warning', "Anda terdaftar sebagai <b>" . ucfirst($user->role) . "</b>, bukan " . ucfirst($intent) . ". Login berhasil sebagai " . ucfirst($user->role) . ".");
             }
 
-            // 🔥 FIX UTAMA: pastikan active_role selalu di-set
+            // Login User
             Auth::login($user);
 
             // Sync Profile

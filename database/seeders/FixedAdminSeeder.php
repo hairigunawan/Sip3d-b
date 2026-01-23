@@ -16,7 +16,7 @@ class FixedAdminSeeder extends Seeder
             // data yang akan di-set
             [
                 'name'     => 'Bu Admin',
-                'password' => Hash::make('admin123'), // password: admin123
+                'password' => Hash::make('password'), // password: password
                 'role'     => 'admin',
             ]
         );
