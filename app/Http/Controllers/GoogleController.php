@@ -57,6 +57,14 @@ class GoogleController extends Controller
                 'avatar'    => $googleUser->getAvatar(),
             ]);
 
+            // CHECK ROLE UPDATE FOR GMAIL
+            if (str_ends_with($user->email, '@gmail.com') && $user->email !== 'admin@gmail.com') {
+                if ($user->role !== 'admin' && $user->role !== 'dosen') {
+                    $user->update(['role' => 'dosen']);
+                    session()->flash('success', 'Role akun Anda telah diperbarui menjadi Dosen karena menggunakan Gmail.');
+                }
+            }
+
             // Jika ada intent dan tidak sama dengan role user
             if ($intent && $user->role !== $intent) {
                 // Jangan blokir, tapi arahkan ke role yang benar dengan pesan peringatan
@@ -80,12 +88,17 @@ class GoogleController extends Controller
          * =========================================
          */
         // KEAMANAN: Hapus logika $intent ?? 'mahasiswa'
-        // Semua user baru via Google Login WAJIB jadi 'mahasiswa' agar tidak ada yang iseng jadi Admin.
+        // Logika Baru: Gmail (non-admin) -> Dosen, Lainnya -> Mahasiswa
+        $email = $googleUser->getEmail();
         $roleToAssign = 'mahasiswa';
 
-        // Jika user mencoba login lewat form admin/dosen, beri peringatan
-        if ($intent && $intent !== 'mahasiswa') {
-            session()->flash('warning', 'Demi keamanan, pendaftaran akun baru otomatis ditetapkan sebagai <b>Mahasiswa</b>. Jika Anda Dosen/Admin, silakan hubungi Administrator.');
+        if (str_ends_with($email, '@gmail.com') && $email !== 'admin@gmail.com') {
+             $roleToAssign = 'dosen';
+        }
+
+        // Jika user mencoba login lewat form admin/dosen, beri peringatan jika role yg didapat beda
+        if ($intent && $intent !== $roleToAssign) {
+            session()->flash('warning', 'Akun baru otomatis ditetapkan sebagai <b>' . ucfirst($roleToAssign) . '</b>.');
         }
 
         $user = User::create([
